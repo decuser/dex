@@ -1,16 +1,15 @@
 # Makefile
-
-VERSION := 0.2.2
+VERSION := $(shell git describe --tags --always --dirty)
 BINARY := dex
 DIST := dist
 RELEASES := releases
-
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+LDFLAGS := -ldflags "-X main.version=$(VERSION)"
 
 .PHONY: all clean dist release
 
 all:
-	go build -o $(BINARY)
+	go build $(LDFLAGS) -o $(BINARY)
 
 clean:
 	rm -f $(BINARY)
@@ -20,7 +19,7 @@ dist: clean
 	@mkdir -p $(DIST)
 	@for platform in $(PLATFORMS); do \
 		GOOS=$${platform%/*} GOARCH=$${platform#*/} \
-		go build -o $(DIST)/$(BINARY)-$(VERSION)-$${platform%/*}-$${platform#*/}; \
+		go build $(LDFLAGS) -o $(DIST)/$(BINARY)-$(VERSION)-$${platform%/*}-$${platform#*/}; \
 	done
 	@echo "Built binaries in $(DIST)/"
 
