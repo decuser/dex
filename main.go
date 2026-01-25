@@ -58,8 +58,8 @@ func main() {
 		compareSummary(src, dst, srcDups, dstDups, result)
 		fmt.Printf("Completed in %.3fs\n", time.Since(start).Seconds())
 	default:
-		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] [-b] [-l] <dir>")
-		fmt.Fprintln(os.Stderr, "       dex [-a] [-r] [-f] [-b] [-l] <src> <dst>")
+		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] [-b] [-l] [-v] <dir>")
+		fmt.Fprintln(os.Stderr, "       dex [-a] [-r] [-f] [-b] [-l] [-v] <src> <dst>")
 		os.Exit(1)
 	}
 }

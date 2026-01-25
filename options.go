@@ -10,8 +10,9 @@ import (
 
 const (
 	appName = "dex"
-	version = "0.2.2"
 )
+
+var version = "dev" // replaced at link time
 
 type Options struct {
 	IncludeHidden bool
@@ -20,6 +21,7 @@ type Options struct {
 	Brief         bool
 	LongDigest    bool
 	Debug         bool
+	Version       bool
 }
 
 func parseOptions() Options {
@@ -29,6 +31,7 @@ func parseOptions() Options {
 	brief := flag.Bool("b", false, "brief output - summary only")
 	long := flag.Bool("l", false, "show full digests")
 	debug := flag.Bool("d", false, "debug output")
+	showVersion := flag.Bool("v", false, "show version and exit")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: dex [options] <dir>")
 		fmt.Fprintln(os.Stderr, "       dex [options] <src> <dst>")
@@ -37,6 +40,11 @@ func parseOptions() Options {
 	}
 	flag.Parse()
 
+	if *showVersion {
+		fmt.Printf("%s %s\n", appName, version)
+		os.Exit(0)
+	}
+
 	return Options{
 		IncludeHidden: *all,
 		Recurse:       *recurse,
@@ -44,5 +52,6 @@ func parseOptions() Options {
 		Brief:         *brief,
 		LongDigest:    *long,
 		Debug:         *debug,
+		Version:       *showVersion,
 	}
 }
