@@ -5,7 +5,6 @@ import (
 	"sort"
 )
 
-
 type DupGroup struct {
 	Digest  string
 	Entries []*FileEntry
@@ -33,5 +32,3 @@ func (t *Tree) Duplicates() []DupGroup {
 
 	return dups
 }
-
-

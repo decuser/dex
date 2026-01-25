@@ -2,13 +2,13 @@
 package main
 
 import (
-	"io/fs"
-	"fmt"
-	"path/filepath"
 	"crypto/sha1"
 	"encoding/hex"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 )
 
 var spinner = []rune{'|', '/', '-', '\\'}
@@ -26,21 +26,14 @@ type Tree struct {
 	ByDigest map[string][]*FileEntry
 }
 
-type Options struct {
-	IncludeHidden bool
-	Recurse       bool
-	FastDigest    bool
-	Brief         bool
-}
-
 func Scan(root string, opts Options) *Tree {
 
 	t := &Tree{
-		Root:    root,
-		Entries: make([]*FileEntry, 0),
+		Root:     root,
+		Entries:  make([]*FileEntry, 0),
 		ByPath:   make(map[string]*FileEntry),
 		ByDigest: make(map[string][]*FileEntry),
-	}	
+	}
 
 	count := 0
 
@@ -50,7 +43,7 @@ func Scan(root string, opts Options) *Tree {
 		if err != nil {
 			return err
 		}
-		
+
 		// skip hidden unless opts.IncludeHidden
 		if !opts.IncludeHidden && d.Name()[0] == '.' && path != root {
 			if d.IsDir() {
@@ -58,7 +51,7 @@ func Scan(root string, opts Options) *Tree {
 			}
 			return nil
 		}
-		
+
 		// recurse?
 		if d.IsDir() {
 			if path != root && !opts.Recurse {
@@ -66,7 +59,7 @@ func Scan(root string, opts Options) *Tree {
 			}
 			return nil
 		}
-		
+
 		count++
 		if count%100 == 0 {
 			fmt.Printf("\r%c", spinner[(count/100)%4])
@@ -82,11 +75,11 @@ func Scan(root string, opts Options) *Tree {
 		if err != nil {
 			return err
 		}
-	
+
 		entry := &FileEntry{
 			FullPath: path,
 			RelPath:  relPath,
-			Digest: digest,
+			Digest:   digest,
 		}
 		t.Entries = append(t.Entries, entry)
 		t.ByPath[relPath] = entry

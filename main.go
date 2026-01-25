@@ -9,26 +9,9 @@ import (
 	"time"
 )
 
-const (
-	version = "0.1.0"
-	appName = "dex"
-)
-
 func main() {
 	start := time.Now()
-
-	all := flag.Bool("a", false, "include hidden files")
-	recurse := flag.Bool("r", false, "recurse subdirectories")
-	fast := flag.Bool("f", false, "fast digest for large files")
-	brief := flag.Bool("b", false, "brief output - summary only")
-	flag.Parse()
-
-	opts := Options{
-		IncludeHidden: *all,
-		Recurse: *recurse,
-		FastDigest: *fast,
-		Brief: *brief,
-	}
+	opts := parseOptions()
 
 	switch flag.NArg() {
 	case 1:
@@ -36,10 +19,11 @@ func main() {
 		tree := Scan(flag.Arg(0), opts)
 		dups := tree.Duplicates()
 		if !opts.Brief {
-			fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
+			fmt.Printf("Duplicates in %s: %d\n", flag.Arg(0), len(dups))
 			for _, g := range dups {
+				fmt.Printf("%s:\n", digestStr(g.Digest, opts.Verbose))
 				for _, f := range g.Entries {
-					fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+					fmt.Println(f.RelPath)
 				}
 			}
 		}
@@ -51,41 +35,42 @@ func main() {
 		dst := Scan(flag.Arg(1), opts)
 		srcDups := src.Duplicates()
 		dstDups := dst.Duplicates()
-		
+		result := Compare(src, dst, opts)
 		if !opts.Brief {
-			fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
+			fmt.Printf("Duplicates in %s: %d\n", flag.Arg(0), len(srcDups))
 			for _, g := range srcDups {
+				fmt.Printf("%s:\n", digestStr(g.Digest, opts.Verbose))
 				for _, f := range g.Entries {
-					fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+					fmt.Println(f.RelPath)
 				}
 			}
-			
-			fmt.Printf("\nDuplicates in %s:\n", flag.Arg(1))
+			fmt.Printf("\nDuplicates in %s: %d\n", flag.Arg(1), len(dstDups))
 			for _, g := range dstDups {
+				fmt.Printf("%s:\n", digestStr(g.Digest, opts.Verbose))
 				for _, f := range g.Entries {
-					fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+					fmt.Println(f.RelPath)
 				}
 			}
-			fmt.Println()
+			printCompareResults(result, opts)
 		}
-		compareSummary(src, dst, srcDups, dstDups)
+		compareSummary(src, dst, srcDups, dstDups, result)
 		fmt.Printf("Completed in %.3fs\n", time.Since(start).Seconds())
 	default:
-		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] [-b] <dir>")
-		fmt.Fprintln(os.Stderr, "       dex [-a] [-r] [-f] [-b] <src> <dst>")
+		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] [-b] [-v] <dir>")
+		fmt.Fprintln(os.Stderr, "       dex [-a] [-r] [-f] [-b] [-v] <src> <dst>")
 		os.Exit(1)
 	}
 }
 
 func welcome(dirs []string, opts Options) {
 	fmt.Printf("%s %s\n", appName, version)
-	
+
 	if len(dirs) == 1 {
 		fmt.Printf("Analyzing duplicates: %s\n", dirs[0])
 	} else {
 		fmt.Printf("Comparing directories: %s → %s\n", dirs[0], dirs[1])
 	}
-	
+
 	var optList []string
 	if opts.Recurse {
 		optList = append(optList, "recurse")
@@ -99,7 +84,12 @@ func welcome(dirs []string, opts Options) {
 	if opts.Brief {
 		optList = append(optList, "brief")
 	}
-	
+	if opts.Verbose {
+		optList = append(optList, "verbose")
+	}
+	if opts.Debug {
+		optList = append(optList, "debug")
+	}
 	if len(optList) > 0 {
 		fmt.Printf("Options: %s", strings.Join(optList, ", "))
 	} else {
@@ -121,14 +111,13 @@ func summary(tree *Tree, dups []DupGroup) {
 		dupCount += len(g.Entries)
 	}
 	fmt.Println("\nSummary:")
-	fmt.Printf("%s: %d files analyzed, %d %s in %d %s\n",
-		flag.Arg(0),
-		len(tree.Entries),
-		dupCount, plural(dupCount, "duplicate", "duplicates"),
+	fmt.Printf("%d files analyzed\n", len(tree.Entries))
+	fmt.Printf("Duplicates: %d %s in %d %s\n",
+		dupCount, plural(dupCount, "file", "files"),
 		len(dups), plural(len(dups), "group", "groups"))
 }
 
-func compareSummary(src, dst *Tree, srcDups, dstDups []DupGroup) {
+func compareSummary(src, dst *Tree, srcDups, dstDups []DupGroup, result *CompareResult) {
 	srcDupCount := 0
 	for _, g := range srcDups {
 		srcDupCount += len(g.Entries)
@@ -138,15 +127,55 @@ func compareSummary(src, dst *Tree, srcDups, dstDups []DupGroup) {
 		dstDupCount += len(g.Entries)
 	}
 	
+	contentMatchFiles := 0
+	for _, cm := range result.ContentMatch {
+		contentMatchFiles += len(cm.SrcFiles) + len(cm.DstFiles)
+	}
+	
 	fmt.Println("\nSummary:")
-	fmt.Printf("%s: %d files analyzed, %d %s in %d %s\n",
-		flag.Arg(0),
+	fmt.Printf("%d files analyzed (%d in src, %d in dst)\n",
+		len(src.Entries)+len(dst.Entries),
 		len(src.Entries),
-		srcDupCount, plural(srcDupCount, "duplicate", "duplicates"),
-		len(srcDups), plural(len(srcDups), "group", "groups"))
-	fmt.Printf("%s: %d files analyzed, %d %s in %d %s\n",
-		flag.Arg(1),
-		len(dst.Entries),
-		dstDupCount, plural(dstDupCount, "duplicate", "duplicates"),
-		len(dstDups), plural(len(dstDups), "group", "groups"))
+		len(dst.Entries))
+	fmt.Printf("Duplicates: %d in src (%d groups), %d in dst (%d groups)\n",
+		srcDupCount, len(srcDups),
+		dstDupCount, len(dstDups))
+	fmt.Printf("Exact matches: %d %s\n", len(result.ExactMatch), plural(len(result.ExactMatch), "file", "files"))
+	fmt.Printf("Modified: %d %s\n", len(result.Modified), plural(len(result.Modified), "file", "files"))
+	fmt.Printf("Same content, different path: %d %s (%d files)\n",
+		len(result.ContentMatch), plural(len(result.ContentMatch), "group", "groups"),
+		contentMatchFiles)
+	fmt.Printf("Only in src: %d %s\n", len(result.OnlyInSrc), plural(len(result.OnlyInSrc), "file", "files"))
+	fmt.Printf("Only in dst: %d %s\n", len(result.OnlyInDst), plural(len(result.OnlyInDst), "file", "files"))
 }
+
+func printCompareResults(result *CompareResult, opts Options) {
+	fmt.Printf("\nExact matches: %d\n", len(result.ExactMatch))
+	for _, p := range result.ExactMatch {
+		fmt.Println(p.Src.RelPath)
+	}
+	fmt.Printf("\nModified: %d\n", len(result.Modified))
+	for _, p := range result.Modified {
+		fmt.Printf("%s src:%s dst:%s\n", p.Src.RelPath, digestStr(p.Src.Digest, opts.Verbose), digestStr(p.Dst.Digest, opts.Verbose))
+	}
+	fmt.Printf("\nSame content, different path: %d\n", len(result.ContentMatch))
+	for _, cm := range result.ContentMatch {
+		fmt.Printf("%s:\n", digestStr(cm.Digest, opts.Verbose))
+		for _, e := range cm.SrcFiles {
+			fmt.Printf("%s\n", e.FullPath)
+		}
+		for _, e := range cm.DstFiles {
+			fmt.Printf("%s\n", e.FullPath)
+		}
+	}
+	fmt.Printf("\nOnly in src: %d\n", len(result.OnlyInSrc))
+	for _, e := range result.OnlyInSrc {
+		fmt.Printf("%s %s\n", digestStr(e.Digest, opts.Verbose), e.RelPath)
+	}
+	fmt.Printf("\nOnly in dst: %d\n", len(result.OnlyInDst))
+	for _, e := range result.OnlyInDst {
+		fmt.Printf("%s %s\n", digestStr(e.Digest, opts.Verbose), e.RelPath)
+	}
+}
+
+
