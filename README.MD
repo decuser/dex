@@ -1,4 +1,3 @@
-```markdown
 ## dex - directory examine
 
 A Go port of dircmp, rearchitected around clean data structures.
@@ -54,4 +53,3 @@ chmod 644 tests/src/broken-perms
 ### Lineage
 
 Ported from [dircmp.py](https://github.com/decuser/decuser_python_playground.git), rewritten with explicit data structures (`Tree`, `CompareResult`) instead of global state.
-```
