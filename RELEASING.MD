@@ -1,13 +1,40 @@
-```markdown
-## Releasing
+## Releasing dex
 
-1. Update version in `options.go`
-2. Update VERSION in `Makefile`
-3. Commit: `git commit -am "release X.Y.Z"`
-4. Tag: `git tag vX.Y.Z`
-5. Push to odin: `git push origin master && git push origin --tags`
-6. Build: `make release`
-7. Commit binaries: `git add releases/ && git commit -m "binaries for vX.Y.Z"`
-8. Push to odin: `git push origin master`
-9. Push to GitHub: `git push github master && git push github --tags`
+### Version Management
+
+Version comes from git tags via `git describe`. No manual editing needed.
+
+### Workflow
+
+```bash
+# make changes, commit
+git add .
+git commit -m "description of changes"
+
+# tag the release
+git tag v0.3.0
+
+# build all platforms
+make dist
+
+# copy to releases
+make release
+
+# push everything
+git push origin master --tags
 ```
+
+### What `git describe` produces
+
+```
+v0.3.0                    # exactly on tag
+v0.3.0-3-g1a2b3c4         # 3 commits after tag
+v0.3.0-3-g1a2b3c4-dirty   # uncommitted changes present
+```
+
+### Quick check
+
+```bash
+./dex -v
+```
+
