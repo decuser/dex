@@ -24,6 +24,7 @@ type Tree struct {
 	Entries  []*FileEntry
 	ByPath   map[string]*FileEntry
 	ByDigest map[string][]*FileEntry
+	Errors   []string
 }
 
 func Scan(root string, opts Options) *Tree {
@@ -33,15 +34,15 @@ func Scan(root string, opts Options) *Tree {
 		Entries:  make([]*FileEntry, 0),
 		ByPath:   make(map[string]*FileEntry),
 		ByDigest: make(map[string][]*FileEntry),
+		Errors:   make([]string, 0),
 	}
 
 	count := 0
 
 	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		var digest string
-
 		if err != nil {
-			return err
+			t.Errors = append(t.Errors, fmt.Sprintf("%s: %v", path, err))
+			return nil // continue walking
 		}
 
 		// skip hidden unless opts.IncludeHidden
@@ -67,13 +68,16 @@ func Scan(root string, opts Options) *Tree {
 
 		relPath, _ := filepath.Rel(root, path)
 
+		var digest string
+		var hashErr error
 		if opts.FastDigest {
-			digest, err = shallowHashFile(path)
+			digest, hashErr = shallowHashFile(path)
 		} else {
-			digest, err = hashFile(path)
+			digest, hashErr = hashFile(path)
 		}
-		if err != nil {
-			return err
+		if hashErr != nil {
+			t.Errors = append(t.Errors, fmt.Sprintf("%s: %v", path, hashErr))
+			return nil // continue walking
 		}
 
 		entry := &FileEntry{

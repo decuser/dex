@@ -7,22 +7,22 @@ import (
 )
 
 type FilePair struct {
-    Src *FileEntry
-    Dst *FileEntry
+	Src *FileEntry
+	Dst *FileEntry
 }
 
 type ContentMatch struct {
-    Digest   string
-    SrcFiles []*FileEntry
-    DstFiles []*FileEntry
+	Digest   string
+	SrcFiles []*FileEntry
+	DstFiles []*FileEntry
 }
 
 type CompareResult struct {
-    ExactMatch   []*FilePair
-    Modified     []*FilePair
-    ContentMatch []*ContentMatch
-    OnlyInSrc    []*FileEntry
-    OnlyInDst    []*FileEntry
+	ExactMatch   []*FilePair
+	Modified     []*FilePair
+	ContentMatch []*ContentMatch
+	OnlyInSrc    []*FileEntry
+	OnlyInDst    []*FileEntry
 }
 
 func Compare(src, dst *Tree, opts Options) *CompareResult {
