@@ -1,4 +1,3 @@
-```markdown
 ## Releasing
 
 1. Update version in `options.go`
@@ -10,4 +9,3 @@
 7. Commit binaries: `git add releases/ && git commit -m "binaries for vX.Y.Z"`
 8. Push to odin: `git push origin master`
 9. Push to GitHub: `git push github master && git push github --tags`
-```
