@@ -20,12 +20,14 @@ func main() {
 	all := flag.Bool("a", false, "include hidden files")
 	recurse := flag.Bool("r", false, "recurse subdirectories")
 	fast := flag.Bool("f", false, "fast digest for large files")
+	brief := flag.Bool("b", false, "brief output - summary only")
 	flag.Parse()
 
-	opts := ScanOptions{
+	opts := Options{
 		IncludeHidden: *all,
 		Recurse: *recurse,
 		FastDigest: *fast,
+		Brief: *brief,
 	}
 
 	switch flag.NArg() {
@@ -33,10 +35,12 @@ func main() {
 		welcome([]string{flag.Arg(0)}, opts)
 		tree := Scan(flag.Arg(0), opts)
 		dups := tree.Duplicates()
-		fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
-		for _, g := range dups {
-			for _, f := range g.Entries {
-				fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+		if !opts.Brief {
+			fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
+			for _, g := range dups {
+				for _, f := range g.Entries {
+					fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+				}
 			}
 		}
 		summary(tree, dups)
@@ -48,30 +52,32 @@ func main() {
 		srcDups := src.Duplicates()
 		dstDups := dst.Duplicates()
 		
-		fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
-		for _, g := range srcDups {
-			for _, f := range g.Entries {
-				fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+		if !opts.Brief {
+			fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
+			for _, g := range srcDups {
+				for _, f := range g.Entries {
+					fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+				}
 			}
-		}
-		
-		fmt.Printf("\nDuplicates in %s:\n", flag.Arg(1))
-		for _, g := range dstDups {
-			for _, f := range g.Entries {
-				fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+			
+			fmt.Printf("\nDuplicates in %s:\n", flag.Arg(1))
+			for _, g := range dstDups {
+				for _, f := range g.Entries {
+					fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+				}
 			}
+			fmt.Println()
 		}
-		fmt.Println()
 		compareSummary(src, dst, srcDups, dstDups)
 		fmt.Printf("Completed in %.3fs\n", time.Since(start).Seconds())
 	default:
-		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] <dir>")
-		fmt.Fprintln(os.Stderr, "       dex [-a] [-r] [-f] <src> <dst>")
+		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] [-b] <dir>")
+		fmt.Fprintln(os.Stderr, "       dex [-a] [-r] [-f] [-b] <src> <dst>")
 		os.Exit(1)
 	}
 }
 
-func welcome(dirs []string, opts ScanOptions) {
+func welcome(dirs []string, opts Options) {
 	fmt.Printf("%s %s\n", appName, version)
 	
 	if len(dirs) == 1 {
@@ -90,9 +96,14 @@ func welcome(dirs []string, opts ScanOptions) {
 	if opts.FastDigest {
 		optList = append(optList, "fast")
 	}
+	if opts.Brief {
+		optList = append(optList, "brief")
+	}
 	
 	if len(optList) > 0 {
-		fmt.Printf("Options: %s\n", strings.Join(optList, ", "))
+		fmt.Printf("Options: %s", strings.Join(optList, ", "))
+	} else {
+		fmt.Println("Options: none")
 	}
 	fmt.Println()
 }

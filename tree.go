@@ -26,13 +26,14 @@ type Tree struct {
 	ByDigest map[string][]*FileEntry
 }
 
-type ScanOptions struct {
+type Options struct {
 	IncludeHidden bool
 	Recurse       bool
 	FastDigest    bool
+	Brief         bool
 }
 
-func Scan(root string, opts ScanOptions) *Tree {
+func Scan(root string, opts Options) *Tree {
 
 	t := &Tree{
 		Root:    root,
