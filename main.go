@@ -5,30 +5,137 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
+	"time"
+)
+
+const (
+	version = "0.1.0"
+	appName = "dex"
 )
 
 func main() {
+	start := time.Now()
+
 	all := flag.Bool("a", false, "include hidden files")
 	recurse := flag.Bool("r", false, "recurse subdirectories")
 	fast := flag.Bool("f", false, "fast digest for large files")
 	flag.Parse()
-
-	if flag.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] <dir>")
-		os.Exit(1)
-	}
 
 	opts := ScanOptions{
 		IncludeHidden: *all,
 		Recurse: *recurse,
 		FastDigest: *fast,
 	}
-	tree := Scan(flag.Arg(0), opts)
-	fmt.Printf("%d files found\n", len(tree.Entries))
-	dups := tree.Duplicates()
-	for _, g := range dups {
-		for _, f := range g.Entries {
-			fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+
+	switch flag.NArg() {
+	case 1:
+		welcome([]string{flag.Arg(0)}, opts)
+		tree := Scan(flag.Arg(0), opts)
+		dups := tree.Duplicates()
+		fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
+		for _, g := range dups {
+			for _, f := range g.Entries {
+				fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+			}
 		}
+		summary(tree, dups)
+		fmt.Printf("Completed in %.3fs\n", time.Since(start).Seconds())
+	case 2:
+		welcome([]string{flag.Arg(0), flag.Arg(1)}, opts)
+		src := Scan(flag.Arg(0), opts)
+		dst := Scan(flag.Arg(1), opts)
+		srcDups := src.Duplicates()
+		dstDups := dst.Duplicates()
+		
+		fmt.Printf("Duplicates in %s:\n", flag.Arg(0))
+		for _, g := range srcDups {
+			for _, f := range g.Entries {
+				fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+			}
+		}
+		
+		fmt.Printf("\nDuplicates in %s:\n", flag.Arg(1))
+		for _, g := range dstDups {
+			for _, f := range g.Entries {
+				fmt.Printf("%s %s\n", g.Digest, f.RelPath)
+			}
+		}
+		fmt.Println()
+		compareSummary(src, dst, srcDups, dstDups)
+		fmt.Printf("Completed in %.3fs\n", time.Since(start).Seconds())
+	default:
+		fmt.Fprintln(os.Stderr, "usage: dex [-a] [-r] [-f] <dir>")
+		fmt.Fprintln(os.Stderr, "       dex [-a] [-r] [-f] <src> <dst>")
+		os.Exit(1)
 	}
+}
+
+func welcome(dirs []string, opts ScanOptions) {
+	fmt.Printf("%s %s\n", appName, version)
+	
+	if len(dirs) == 1 {
+		fmt.Printf("Analyzing duplicates: %s\n", dirs[0])
+	} else {
+		fmt.Printf("Comparing directories: %s → %s\n", dirs[0], dirs[1])
+	}
+	
+	var optList []string
+	if opts.Recurse {
+		optList = append(optList, "recurse")
+	}
+	if opts.IncludeHidden {
+		optList = append(optList, "hidden")
+	}
+	if opts.FastDigest {
+		optList = append(optList, "fast")
+	}
+	
+	if len(optList) > 0 {
+		fmt.Printf("Options: %s\n", strings.Join(optList, ", "))
+	}
+	fmt.Println()
+}
+
+func plural(n int, singular, plural string) string {
+	if n == 1 {
+		return singular
+	}
+	return plural
+}
+
+func summary(tree *Tree, dups []DupGroup) {
+	dupCount := 0
+	for _, g := range dups {
+		dupCount += len(g.Entries)
+	}
+	fmt.Println("\nSummary:")
+	fmt.Printf("%s: %d files analyzed, %d %s in %d %s\n",
+		flag.Arg(0),
+		len(tree.Entries),
+		dupCount, plural(dupCount, "duplicate", "duplicates"),
+		len(dups), plural(len(dups), "group", "groups"))
+}
+
+func compareSummary(src, dst *Tree, srcDups, dstDups []DupGroup) {
+	srcDupCount := 0
+	for _, g := range srcDups {
+		srcDupCount += len(g.Entries)
+	}
+	dstDupCount := 0
+	for _, g := range dstDups {
+		dstDupCount += len(g.Entries)
+	}
+	
+	fmt.Println("\nSummary:")
+	fmt.Printf("%s: %d files analyzed, %d %s in %d %s\n",
+		flag.Arg(0),
+		len(src.Entries),
+		srcDupCount, plural(srcDupCount, "duplicate", "duplicates"),
+		len(srcDups), plural(len(srcDups), "group", "groups"))
+	fmt.Printf("%s: %d files analyzed, %d %s in %d %s\n",
+		flag.Arg(1),
+		len(dst.Entries),
+		dstDupCount, plural(dstDupCount, "duplicate", "duplicates"),
+		len(dstDups), plural(len(dstDups), "group", "groups"))
 }

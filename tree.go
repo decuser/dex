@@ -11,6 +11,8 @@ import (
 	"os"
 )
 
+var spinner = []rune{'|', '/', '-', '\\'}
+
 type FileEntry struct {
 	FullPath string
 	RelPath  string
@@ -39,6 +41,8 @@ func Scan(root string, opts ScanOptions) *Tree {
 		ByDigest: make(map[string][]*FileEntry),
 	}	
 
+	count := 0
+
 	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		var digest string
 
@@ -62,6 +66,11 @@ func Scan(root string, opts ScanOptions) *Tree {
 			return nil
 		}
 		
+		count++
+		if count%100 == 0 {
+			fmt.Printf("\r%c", spinner[(count/100)%4])
+		}
+
 		relPath, _ := filepath.Rel(root, path)
 
 		if opts.FastDigest {
@@ -83,6 +92,7 @@ func Scan(root string, opts ScanOptions) *Tree {
 		t.ByDigest[digest] = append(t.ByDigest[digest], entry)
 		return nil
 	})
+	fmt.Print("\r \r") // clear spinner
 	return t
 }
 
