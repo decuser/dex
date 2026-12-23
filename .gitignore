@@ -1,2 +1,3 @@
-dist/
-dex
+/dex
+/dist/
+/releases/
