@@ -37,7 +37,7 @@ make release    # build and copy to releases/
 make clean      # remove build artifacts
 ```
 
-Prebuilt binaries are in `releases/`.
+Prebuilt binaries are on the [releases page](https://github.com/decuser/dex/releases).
 
 ### Test Data
 

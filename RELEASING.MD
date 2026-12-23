@@ -12,20 +12,17 @@ git add .
 git commit -m "description of changes"
 
 # tag the release
-git tag v0.3.0
+git tag v0.3.3
 
-# build all platforms
-make dist
-
-# copy to releases
-make release
-
-# push to odin
+# push to odin and github
 git push origin master --tags
-
-# push to github
 git push github master --tags
+
+# build all platforms into dist/, with a local copy in releases/
+make release
 ```
+Then create a GitHub release for the tag and upload the files in `dist/`.
+Binaries never go in Git.
 
 ### What `git describe` produces
 
@@ -40,14 +37,3 @@ v0.3.0-3-g1a2b3c4-dirty   # uncommitted changes present
 ```bash
 ./dex -v
 ```
-```
-
-Or if you want to push to both in one shot, you can add to your Makefile:
-
-```makefile
-push:
-	git push origin master --tags
-	git push github master --tags
-```
-
-Then `make release push` does everything.
