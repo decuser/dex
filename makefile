@@ -8,7 +8,7 @@ PLATFORMS = linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 freebsd/amd64
 VERSION = `git describe --tags --always --dirty 2>/dev/null || echo dev`
 BUILD = go build -trimpath -ldflags "-X main.version=$$version"
 
-.PHONY: all check dist release baseline clean
+.PHONY: all check dist release baseline git-gc clean
 
 # dex for this machine.
 all:
@@ -48,6 +48,12 @@ baseline:
 	tar -czf "$$out" --exclude="$$project/$(BINARY)" --exclude="$$project/$(DIST)" \
 		--exclude="$$project/$(RELEASES)" -C .. "$$project" && \
 	gzip -t "$$out" && echo "Created $$out"
+
+# Expire reflogs and prune unreachable objects, then repack. Unreachable
+# commits are gone afterwards.
+git-gc:
+	@git reflog expire --expire=now --expire-unreachable=now --all
+	@git gc --prune=now
 
 # Remove what all and dist build; releases stay.
 clean:
