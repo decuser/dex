@@ -1,29 +1,55 @@
-# Makefile
-VERSION := $(shell git describe --tags --always --dirty)
-BINARY := dex
-DIST := dist
-RELEASES := releases
-PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
-LDFLAGS := -ldflags "-X main.version=$(VERSION)"
+# dex. Portable between GNU make and BSD make: the shell does the work.
+# Binaries are static and carry the version from the nearest tag.
 
-.PHONY: all clean dist release
+BINARY = dex
+DIST = dist
+RELEASES = releases
+PLATFORMS = linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 freebsd/amd64
+VERSION = `git describe --tags --always --dirty 2>/dev/null || echo dev`
+BUILD = go build -trimpath -ldflags "-X main.version=$$version"
 
+.PHONY: all check dist release baseline clean
+
+# dex for this machine.
 all:
-	go build $(LDFLAGS) -o $(BINARY)
+	@version=$(VERSION); CGO_ENABLED=0 $(BUILD) -o $(BINARY) . && \
+	echo "Built $(BINARY) $$version"
 
-clean:
-	rm -f $(BINARY)
-	rm -rf $(DIST)
+# Vet and test.
+check:
+	@go vet ./...
+	@go test ./...
 
-dist: clean
+# Every platform, tested first, into an emptied dist. Stops at the first failure.
+dist: check
+	@rm -rf $(DIST)
 	@mkdir -p $(DIST)
-	@for platform in $(PLATFORMS); do \
-		GOOS=$${platform%/*} GOARCH=$${platform#*/} \
-		go build $(LDFLAGS) -o $(DIST)/$(BINARY)-$(VERSION)-$${platform%/*}-$${platform#*/}; \
+	@version=$(VERSION); for p in $(PLATFORMS); do \
+		os=$${p%/*}; arch=$${p#*/}; \
+		echo "$$os/$$arch"; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch \
+		$(BUILD) -o $(DIST)/$(BINARY)-$$version-$$os-$$arch . || exit 1; \
 	done
-	@echo "Built binaries in $(DIST)/"
+	@ls -l $(DIST)
 
-release: dist
+# From a committed tree: dist, copied into releases beside the earlier ones.
+release:
+	@git diff --quiet HEAD || { echo "dex: uncommitted changes: commit them, then make release" >&2; exit 1; }
+	@$(MAKE) dist
 	@mkdir -p $(RELEASES)
 	@cp $(DIST)/* $(RELEASES)/
 	@echo "Copied to $(RELEASES)/"
+
+# Archive the tree with its Git history in the parent directory, named from
+# the nearest tag. Builds are left out.
+baseline:
+	@version=$(VERSION); project=`basename "$$PWD"`; \
+	out=../$$project-baseline-$$version.tar.gz; \
+	tar -czf "$$out" --exclude="$$project/$(BINARY)" --exclude="$$project/$(DIST)" \
+		--exclude="$$project/$(RELEASES)" -C .. "$$project" && \
+	gzip -t "$$out" && echo "Created $$out"
+
+# Remove what all and dist build; releases stay.
+clean:
+	@rm -f $(BINARY)
+	@rm -rf $(DIST)
